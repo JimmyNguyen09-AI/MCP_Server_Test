@@ -137,7 +137,7 @@ Thực tế đo: lời gọi đầu sau khi compute ngủ có thể chậm hơn 
 
 ```bash
 npm run typecheck && npm run lint
-npm test                      # vitest, 424 test (11 test tích hợp Neon tự bỏ qua có báo rõ nếu thiếu DATABASE_URL)
+npm test                      # vitest, 425 test (11 test tích hợp Neon tự bỏ qua có báo rõ nếu thiếu DATABASE_URL)
 npm run build && npm run test:http   # dựng 2 tiến trình `next start` thật rồi gọi bằng client SDK v1 và v2 (19 test)
 npm run licenses              # giấy phép cả cây phụ thuộc (--prod: chỉ phụ thuộc chạy thật)
 ```
