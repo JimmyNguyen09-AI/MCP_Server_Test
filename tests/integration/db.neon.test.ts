@@ -124,6 +124,9 @@ describe.skipIf(!HAS_DB)("Neon thật: công cụ MCP trên schema jn_mock (MCP-
     expect(Math.max(...tree.rows.map((r: { depth: number }) => r.depth))).toBe(2);
     const revenue = await q("SELECT month, revenue FROM crm_v_revenue_monthly ORDER BY month DESC LIMIT 6");
     expect(revenue.rowCount).toBe(6);
+    expect(revenue.rows[0].month).toMatch(/^\d{4}-\d{2}-01$/); // date giữ nguyên chuỗi Postgres, không bị đổi múi giờ thành ISO của JS
+    const ts = await q("SELECT opened_at FROM crm_tickets ORDER BY id LIMIT 1");
+    expect(ts.rows[0].opened_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?\+00$/);
     const sprint = await q("SELECT s.number, count(i.id) AS issues, sum(i.story_points) AS points FROM pm_sprints s JOIN pm_issues i ON i.sprint_id = s.id WHERE s.project_id = 7 GROUP BY s.number ORDER BY s.number");
     expect(sprint.rowCount).toBeGreaterThan(0);
     const cap = await q("SELECT * FROM pm_issues");

@@ -62,12 +62,17 @@ describe("createNeonClient (MCP-010)", () => {
 
 describe("createNeonClient: ngày giờ trả về nguyên văn Postgres (không đổi múi giờ)", () => {
   it("date / timestamp / timestamptz / interval không bị đổi thành Date của JS; kiểu khác dùng bộ phân tích mặc định", async () => {
-    const { factory } = fakeNeon([[]]);
+    const { factory, calls } = fakeNeon([[]]);
     const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory);
     await db.readOnly([]);
-    const opts = (factory as unknown as { mock: { calls: Array<[string, { types: { getTypeParser(oid: number): (v: string) => unknown } }]> } }).mock.calls[0][1];
-    for (const oid of [1082, 1114, 1184, 1186]) expect(opts.types.getTypeParser(oid)("2026-11-01")).toBe("2026-11-01");
-    expect(opts.types.getTypeParser(23)("42")).toBe(42); // int4
+    type Parsers = { types: { getTypeParser(oid: number): (v: string) => unknown } };
+    // Driver chỉ áp `types` của giao dịch từ tuỳ chọn của `transaction()` (không lấy từ `neon()`): phải truyền ở cả hai chỗ.
+    const txOpts = calls[0].opts as unknown as Parsers;
+    const neonOpts = (factory as unknown as { mock: { calls: Array<[string, Parsers]> } }).mock.calls[0][1];
+    for (const opts of [txOpts, neonOpts]) {
+      for (const oid of [1082, 1114, 1184, 1186]) expect(opts.types.getTypeParser(oid)("2026-11-01")).toBe("2026-11-01");
+      expect(opts.types.getTypeParser(23)("42")).toBe(42); // int4
+    }
   });
 });
 

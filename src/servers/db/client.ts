@@ -83,6 +83,8 @@ export function createNeonClient(
           const results = await sql.transaction((txn) => [...prelude, ...queries].map((q) => txn.query(q.text, q.params ?? [])), {
             readOnly: true,
             fetchOptions: { signal: AbortSignal.timeout(timeoutMs + 3000) },
+            // Driver chỉ áp `types` của giao dịch từ tuỳ chọn của transaction(), không lấy từ neon().
+            types: NEON_OPTIONS.types as never,
           });
           return (results as Row[][]).slice(prelude.length);
         } catch (err) {
