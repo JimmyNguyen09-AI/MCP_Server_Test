@@ -60,6 +60,45 @@ describe("createNeonClient (MCP-010)", () => {
   });
 });
 
+describe("createNeonClient: thử lại khi gói miễn phí đang thức dậy (MCP-016)", () => {
+  function flaky(failures: Error[], ok: unknown[][]) {
+    let n = 0;
+    const factory = vi.fn(() => ({
+      transaction: async (fn: (txn: { query: (t: string, p: unknown[]) => unknown }) => unknown[]) => {
+        fn({ query: (text, params) => ({ text, params }) });
+        const err = failures[n++];
+        if (err) throw err;
+        return [[], [], [], ...ok];
+      },
+    }));
+    return { factory: factory as never, calls: () => n };
+  }
+  const cold = () => Object.assign(new TypeError("fetch failed"), { name: "TypeError" });
+
+  it("lỗi mạng ở lần đầu (compute vừa ngủ dậy) → thử lại một lần rồi thành công", async () => {
+    const { factory, calls } = flaky([cold()], [[{ a: 1 }]]);
+    const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory, { retryDelayMs: 1 });
+    expect(await db.readOnly([{ text: "SELECT 1" }])).toEqual([[{ a: 1 }]]);
+    expect(calls()).toBe(2);
+  });
+
+  it("lỗi mạng hai lần liên tiếp → DbUnavailableError sau đúng 2 lần thử", async () => {
+    const { factory, calls } = flaky([cold(), cold()], []);
+    const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory, { retryDelayMs: 1 });
+    await expect(db.readOnly([])).rejects.toBeInstanceOf(DbUnavailableError);
+    expect(calls()).toBe(2);
+  });
+
+  it("lỗi SQL (có SQLSTATE) và hết giờ KHÔNG được thử lại", async () => {
+    for (const err of [Object.assign(new Error("syntax error"), { code: "42601" }), Object.assign(new Error("t"), { name: "TimeoutError" })]) {
+      const { factory, calls } = flaky([err, err], []);
+      const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory, { retryDelayMs: 1 });
+      await expect(db.readOnly([])).rejects.toBeInstanceOf(DbQueryError);
+      expect(calls()).toBe(1);
+    }
+  });
+});
+
 describe("mapDbError (MCP-016)", () => {
   const env = { databaseUrl: URL_FAKE };
   it("57014 → hết giờ 5 s", () => {

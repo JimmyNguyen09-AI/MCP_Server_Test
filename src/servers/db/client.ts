@@ -52,7 +52,12 @@ export function mapDbError(err: unknown, env: Pick<Env, "databaseUrl">): DbUnava
 type NeonFactory = typeof neon;
 
 /** Bản thật: `neon()` qua HTTP, `sql.transaction` với readOnly. `channel_binding` trong chuỗi kết nối được bỏ qua ở đường HTTP. */
-export function createNeonClient(env: Pick<Env, "databaseUrl" | "dbSchema">, neonFactory: NeonFactory = neon): DbClient {
+export function createNeonClient(
+  env: Pick<Env, "databaseUrl" | "dbSchema">,
+  neonFactory: NeonFactory = neon,
+  opts: { retryDelayMs?: number } = {},
+): DbClient {
+  const retryDelayMs = opts.retryDelayMs ?? 1000;
   return {
     async readOnly(queries, opts = {}) {
       if (!env.databaseUrl) throw new DbUnavailableError("Chưa cấu hình cơ sở dữ liệu (thiếu DATABASE_URL).");
@@ -62,15 +67,21 @@ export function createNeonClient(env: Pick<Env, "databaseUrl" | "dbSchema">, neo
         { text: "SELECT set_config('idle_in_transaction_session_timeout', $1, true)", params: [String(timeoutMs)] },
         { text: "SELECT set_config('search_path', $1, true)", params: [env.dbSchema] },
       ];
-      try {
-        const sql = neonFactory(env.databaseUrl);
-        const results = await sql.transaction((txn) => [...prelude, ...queries].map((q) => txn.query(q.text, q.params ?? [])), {
-          readOnly: true,
-          fetchOptions: { signal: AbortSignal.timeout(timeoutMs + 3000) },
-        });
-        return (results as Row[][]).slice(prelude.length);
-      } catch (err) {
-        throw mapDbError(err, env);
+      // Gói miễn phí tự ngủ sau 5 phút rảnh: lời gọi đầu có thể lỗi mạng ("fetch failed") khi compute đang thức dậy.
+      // Chỉ thử lại lỗi KẾT NỐI (an toàn vì mọi truy vấn đều chỉ-đọc); không thử lại lỗi SQL hay hết giờ.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const sql = neonFactory(env.databaseUrl);
+          const results = await sql.transaction((txn) => [...prelude, ...queries].map((q) => txn.query(q.text, q.params ?? [])), {
+            readOnly: true,
+            fetchOptions: { signal: AbortSignal.timeout(timeoutMs + 3000) },
+          });
+          return (results as Row[][]).slice(prelude.length);
+        } catch (err) {
+          const mapped = mapDbError(err, env);
+          if (attempt >= 2 || !(mapped instanceof DbUnavailableError)) throw mapped;
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        }
       }
     },
   };
