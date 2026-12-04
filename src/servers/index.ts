@@ -3,6 +3,7 @@ import { rowToolsStatus } from "./db/server";
 
 export const STRUCTURE_TOOLS = ["list_tables", "describe_table", "list_relations", "list_views", "describe_view", "schema_overview"] as const;
 export const ROW_TOOLS = ["sample_rows", "run_select"] as const;
+export const OPENAPI_TOOLS = ["list_endpoints", "describe_endpoint", "auth_schemes"] as const;
 
 export interface ServerInfo {
   id: string;
@@ -27,6 +28,7 @@ export function SERVER_INDEX(env: Env): { servers: ServerInfo[]; testServers: "e
       ...(rows.enabled ? {} : { note: `Công cụ đọc dòng (sample_rows, run_select) tắt: ${rows.reason}` }),
     },
     { id: "schema", path: "/api/schema", kind: "product", auth, tools: [...STRUCTURE_TOOLS] },
+    { id: "openapi", path: "/api/openapi", kind: "product", auth, tools: [...OPENAPI_TOOLS] },
   ];
   return { servers, testServers: env.enableTestServers ? "enabled" : "disabled" };
 }
