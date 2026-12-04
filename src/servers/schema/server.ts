@@ -12,7 +12,7 @@ import { DdlError, parseDdl } from "./ddl-parser";
 const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 /** Đọc một tệp trong data/. Mọi lỗi đổi thành StructureError sạch (không đường dẫn, không thông điệp hệ điều hành). */
-export function readDataFile(name: string, dataDir?: string, maxBytes = LIMITS.MAX_DDL_BYTES): string {
+export function readDataFile(name: string, dataDir?: string, maxBytes: number = LIMITS.MAX_DDL_BYTES): string {
   if (!PLAIN_NAME.test(name) || name.includes("..")) throw new StructureError("source_unavailable", "Tên tệp dữ liệu không hợp lệ (chỉ nhận tên thuần trong thư mục data/).");
   // Đường dẫn mặc định phải "tĩnh" (process.cwd() + "data") để bộ đóng gói biết chỉ cần thư mục data/; thư mục tuỳ chọn chỉ dành cho test.
   const full = dataDir === undefined ? join(process.cwd(), "data", name) : join(/*turbopackIgnore: true*/ dataDir, name);
