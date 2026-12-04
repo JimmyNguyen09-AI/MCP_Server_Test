@@ -116,8 +116,8 @@ Cùng một mô hình `StructureModel` và cùng sáu công cụ; chỉ khác ng
 ### MCP-010 · Nguồn và kết nối (M1)
 Đọc `pg_catalog` của một schema (mặc định `jn_mock`, biến `DB_SCHEMA`, kiểm `^[a-z_][a-z0-9_]{0,62}$`) qua `@neondatabase/serverless` (`neon()` qua HTTP; `sql.transaction`). Chuỗi kết nối: `DATABASE_URL_READONLY` (ưu tiên) hoặc `DATABASE_URL`; chuỗi có `channel_binding=require` vẫn dùng được. Truy cập qua giao diện `DbClient` (test bằng đồ giả).
 Toàn bộ catalog nạp bằng **một** giao dịch `READ ONLY` gồm 6 truy vấn tham số hoá (`$1` = schema). Mọi lời gọi bắt đầu bằng `set_config('statement_timeout','5000',true)`, `idle_in_transaction_session_timeout`, `search_path = <schema>`.
-Gói Neon Free tự ngủ: lỗi **kết nối** (không phải lỗi SQL / hết giờ) được thử lại một lần sau 1 s.
-**Nghiệm thu:** test: mọi giá trị người dùng đi qua `$n`; thử lại đúng một lần với lỗi mạng và không thử lại lỗi SQL; Neon thật.
+Gói Neon Free tự ngủ: lỗi **kết nối** (không phải lỗi SQL / hết giờ) được thử lại tối đa hai lần (chờ 0,8 s rồi 1,6 s).
+**Nghiệm thu:** test: mọi giá trị người dùng đi qua `$n`; thử lại tối đa hai lần với lỗi mạng và không thử lại lỗi SQL hay hết giờ; Neon thật.
 
 ### MCP-013 · `run_select` và các lớp an toàn truy vấn (M1)
 Chỉ có khi MCP-005 cho phép. `run_select({ sql })` → `{ summary, columns, rows, rowCount, truncated }`. Nhiều lớp, **mỗi lớp tự đứng được**:

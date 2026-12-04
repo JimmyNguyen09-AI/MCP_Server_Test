@@ -32,6 +32,8 @@ export class DbQueryError extends Error {
 }
 
 export const DEFAULT_TIMEOUT_MS = 5000;
+/** Tối đa 3 lần thử (chờ 0,8 s rồi 1,6 s) khi lỗi kết nối: gói miễn phí vừa ngủ dậy có thể cần vài giây. */
+const MAX_ATTEMPTS = 3;
 
 export function mapDbError(err: unknown, env: Pick<Env, "databaseUrl">): DbUnavailableError | DbQueryError {
   const secrets = connectionSecrets(env.databaseUrl);
@@ -52,8 +54,9 @@ export function mapDbError(err: unknown, env: Pick<Env, "databaseUrl">): DbUnava
 type NeonFactory = typeof neon;
 
 /** date, time, timestamp, timestamptz, timetz, interval: giữ nguyên chuỗi của Postgres (driver mặc định đổi thành Date theo múi giờ máy chủ). */
+// Driver 1.2.2: trong transaction(), `types` chỉ có tác dụng khi truyền ở TỪNG câu (tham số thứ ba của txn.query), không lấy từ neon() hay từ tuỳ chọn của transaction().
 const RAW_TEXT_OIDS = new Set([1082, 1083, 1114, 1184, 1186, 1266]);
-const NEON_OPTIONS = {
+const QUERY_OPTIONS = {
   types: {
     getTypeParser: (oid: number, format?: "text" | "binary") => (RAW_TEXT_OIDS.has(oid) ? (v: string) => v : types.getTypeParser(oid, format)),
   },
@@ -65,7 +68,7 @@ export function createNeonClient(
   neonFactory: NeonFactory = neon,
   opts: { retryDelayMs?: number } = {},
 ): DbClient {
-  const retryDelayMs = opts.retryDelayMs ?? 1000;
+  const retryDelayMs = opts.retryDelayMs ?? 800;
   return {
     async readOnly(queries, opts = {}) {
       if (!env.databaseUrl) throw new DbUnavailableError("Chưa cấu hình cơ sở dữ liệu (thiếu DATABASE_URL).");
@@ -79,18 +82,17 @@ export function createNeonClient(
       // Chỉ thử lại lỗi KẾT NỐI (an toàn vì mọi truy vấn đều chỉ-đọc); không thử lại lỗi SQL hay hết giờ.
       for (let attempt = 1; ; attempt++) {
         try {
-          const sql = neonFactory(env.databaseUrl, NEON_OPTIONS as never);
-          const results = await sql.transaction((txn) => [...prelude, ...queries].map((q) => txn.query(q.text, q.params ?? [])), {
+          const sql = neonFactory(env.databaseUrl);
+          const results = await sql.transaction((txn) => [...prelude, ...queries].map((q) => (txn as unknown as { query(t: string, p: unknown[], o: unknown): never }).query(q.text, q.params ?? [], QUERY_OPTIONS)), {
             readOnly: true,
             fetchOptions: { signal: AbortSignal.timeout(timeoutMs + 3000) },
-            // Driver chỉ áp `types` của giao dịch từ tuỳ chọn của transaction(), không lấy từ neon().
-            types: NEON_OPTIONS.types as never,
+
           });
           return (results as Row[][]).slice(prelude.length);
         } catch (err) {
           const mapped = mapDbError(err, env);
-          if (attempt >= 2 || !(mapped instanceof DbUnavailableError)) throw mapped;
-          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+          if (attempt >= MAX_ATTEMPTS || !(mapped instanceof DbUnavailableError)) throw mapped;
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs * attempt));
         }
       }
     },

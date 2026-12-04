@@ -4,11 +4,11 @@ import { DbQueryError, DbUnavailableError, createNeonClient, mapDbError } from "
 const URL_FAKE = "postgresql://app_user_x:HUNTER2pass@ep-cool-123-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
 
 function fakeNeon(results: unknown[][] | Error) {
-  const recorded: Array<{ text: string; params: unknown[] }> = [];
+  const recorded: Array<{ text: string; params: unknown[]; opts?: unknown }> = [];
   const calls: Array<{ opts: { readOnly?: boolean; fetchOptions?: { signal?: AbortSignal } } }> = [];
   const factory = vi.fn(() => ({
-    transaction: async (fn: (txn: { query: (t: string, p: unknown[]) => unknown }) => unknown[], opts: never) => {
-      const queries = fn({ query: (text, params) => ({ text, params }) }) as Array<{ text: string; params: unknown[] }>;
+    transaction: async (fn: (txn: { query: (t: string, p: unknown[], o?: unknown) => unknown }) => unknown[], opts: never) => {
+      const queries = fn({ query: (text, params, opts) => ({ text, params, ...(opts ? { opts } : {}) }) }) as Array<{ text: string; params: unknown[]; opts?: unknown }>;
       recorded.push(...queries);
       calls.push({ opts });
       if (results instanceof Error) throw results;
@@ -26,12 +26,12 @@ describe("createNeonClient (MCP-010)", () => {
     expect(out).toEqual([[{ a: 1 }]]);
     expect(calls[0].opts.readOnly).toBe(true);
     expect(calls[0].opts.fetchOptions?.signal).toBeInstanceOf(AbortSignal);
-    expect(recorded.slice(0, 3)).toEqual([
+    expect(recorded.slice(0, 3)).toMatchObject([
       { text: "SELECT set_config('statement_timeout', $1, true)", params: ["5000"] },
       { text: "SELECT set_config('idle_in_transaction_session_timeout', $1, true)", params: ["5000"] },
       { text: "SELECT set_config('search_path', $1, true)", params: ["jn_mock"] },
     ]);
-    expect(recorded[3]).toEqual({ text: "SELECT 1 AS a", params: [] });
+    expect(recorded[3]).toMatchObject({ text: "SELECT 1 AS a", params: [] });
   });
 
   it("timeoutMs tuỳ chỉnh đi vào set_config; schema không bao giờ nằm trong văn bản SQL", async () => {
@@ -62,14 +62,15 @@ describe("createNeonClient (MCP-010)", () => {
 
 describe("createNeonClient: ngày giờ trả về nguyên văn Postgres (không đổi múi giờ)", () => {
   it("date / timestamp / timestamptz / interval không bị đổi thành Date của JS; kiểu khác dùng bộ phân tích mặc định", async () => {
-    const { factory, calls } = fakeNeon([[]]);
+    const { factory, recorded } = fakeNeon([[]]);
     const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory);
-    await db.readOnly([]);
+    await db.readOnly([{ text: "SELECT 1" }]);
     type Parsers = { types: { getTypeParser(oid: number): (v: string) => unknown } };
-    // Driver chỉ áp `types` của giao dịch từ tuỳ chọn của `transaction()` (không lấy từ `neon()`): phải truyền ở cả hai chỗ.
-    const txOpts = calls[0].opts as unknown as Parsers;
-    const neonOpts = (factory as unknown as { mock: { calls: Array<[string, Parsers]> } }).mock.calls[0][1];
-    for (const opts of [txOpts, neonOpts]) {
+    // Driver (1.2.2) chỉ áp `types` từ tuỳ chọn của TỪNG câu trong transaction(): mọi câu, kể cả ba set_config đầu, phải mang `types`.
+    expect(recorded.length).toBe(4);
+    for (const r of recorded) {
+      const opts = r.opts as Parsers;
+      expect(opts, r.text).toBeDefined();
       for (const oid of [1082, 1114, 1184, 1186]) expect(opts.types.getTypeParser(oid)("2026-11-01")).toBe("2026-11-01");
       expect(opts.types.getTypeParser(23)("42")).toBe(42); // int4
     }
@@ -91,18 +92,25 @@ describe("createNeonClient: thử lại khi gói miễn phí đang thức dậy 
   }
   const cold = () => Object.assign(new TypeError("fetch failed"), { name: "TypeError" });
 
-  it("lỗi mạng ở lần đầu (compute vừa ngủ dậy) → thử lại một lần rồi thành công", async () => {
+  it("lỗi mạng ở lần đầu (compute vừa ngủ dậy) → thử lại rồi thành công", async () => {
     const { factory, calls } = flaky([cold()], [[{ a: 1 }]]);
     const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory, { retryDelayMs: 1 });
     expect(await db.readOnly([{ text: "SELECT 1" }])).toEqual([[{ a: 1 }]]);
     expect(calls()).toBe(2);
   });
 
-  it("lỗi mạng hai lần liên tiếp → DbUnavailableError sau đúng 2 lần thử", async () => {
-    const { factory, calls } = flaky([cold(), cold()], []);
+  it("lỗi mạng hai lần liên tiếp vẫn thành công ở lần thứ ba", async () => {
+    const { factory, calls } = flaky([cold(), cold()], [[{ a: 2 }]]);
+    const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory, { retryDelayMs: 1 });
+    expect(await db.readOnly([{ text: "SELECT 2" }])).toEqual([[{ a: 2 }]]);
+    expect(calls()).toBe(3);
+  });
+
+  it("lỗi mạng ba lần liên tiếp → DbUnavailableError sau đúng 3 lần thử", async () => {
+    const { factory, calls } = flaky([cold(), cold(), cold()], []);
     const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory, { retryDelayMs: 1 });
     await expect(db.readOnly([])).rejects.toBeInstanceOf(DbUnavailableError);
-    expect(calls()).toBe(2);
+    expect(calls()).toBe(3);
   });
 
   it("lỗi SQL (có SQLSTATE) và hết giờ KHÔNG được thử lại", async () => {

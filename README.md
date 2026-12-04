@@ -131,7 +131,7 @@ Dịch vụ nằm trong các giới hạn này: kết quả lớn nhất của `
 **Neon Free** ([Plans](https://neon.com/docs/introduction/plans) cập nhật 2026-12-01): **1 GB** lưu trữ mỗi project, **100 CU-giờ** mỗi project mỗi tháng, tối đa 2 CU (8 GB RAM), 10 nhánh,
 **tự ngủ sau 5 phút rảnh (không tắt được)** và "đánh thức trong vài trăm mili giây", 5 GB egress mỗi tháng, 6 giờ lịch sử khôi phục. Driver: yêu cầu / phản hồi HTTP tối đa 64 MB.
 Bộ mock chiếm **~20 MB** (đo bằng `pg_database_size` sau khi nạp).
-Thực tế đo: lời gọi đầu sau khi compute ngủ có thể chậm hơn ~1–2 s và đôi khi lỗi mạng một lần; `db` tự **thử lại một lần** với lỗi kết nối.
+Thực tế đo: lời gọi đầu sau khi compute ngủ có thể chậm hơn ~1–2 s và đôi khi lỗi mạng ở lần gọi đầu; `db` tự **thử lại tối đa hai lần** (chờ 0,8 s rồi 1,6 s) với lỗi kết nối.
 
 ## Kiểm tra
 
