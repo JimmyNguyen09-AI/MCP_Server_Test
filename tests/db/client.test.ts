@@ -1,0 +1,90 @@
+import { describe, expect, it, vi } from "vitest";
+import { DbQueryError, DbUnavailableError, createNeonClient, mapDbError } from "@/servers/db/client";
+
+const URL_FAKE = "postgresql://app_user_x:HUNTER2pass@ep-cool-123-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+
+function fakeNeon(results: unknown[][] | Error) {
+  const recorded: Array<{ text: string; params: unknown[] }> = [];
+  const calls: Array<{ opts: { readOnly?: boolean; fetchOptions?: { signal?: AbortSignal } } }> = [];
+  const factory = vi.fn((_url: string) => ({
+    transaction: async (fn: (txn: { query: (t: string, p: unknown[]) => unknown }) => unknown[], opts: never) => {
+      const queries = fn({ query: (text, params) => ({ text, params }) }) as Array<{ text: string; params: unknown[] }>;
+      recorded.push(...queries);
+      calls.push({ opts });
+      if (results instanceof Error) throw results;
+      return [[], [], [], ...results];
+    },
+  }));
+  return { factory: factory as never, recorded, calls };
+}
+
+describe("createNeonClient (MCP-010)", () => {
+  it("chạy trong giao dịch READ ONLY, ba set_config đầu (hết giờ, hết giờ rảnh, search_path), có tín hiệu huỷ", async () => {
+    const { factory, recorded, calls } = fakeNeon([[{ a: 1 }]]);
+    const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory);
+    const out = await db.readOnly([{ text: "SELECT 1 AS a", params: [] }]);
+    expect(out).toEqual([[{ a: 1 }]]);
+    expect(calls[0].opts.readOnly).toBe(true);
+    expect(calls[0].opts.fetchOptions?.signal).toBeInstanceOf(AbortSignal);
+    expect(recorded.slice(0, 3)).toEqual([
+      { text: "SELECT set_config('statement_timeout', $1, true)", params: ["5000"] },
+      { text: "SELECT set_config('idle_in_transaction_session_timeout', $1, true)", params: ["5000"] },
+      { text: "SELECT set_config('search_path', $1, true)", params: ["jn_mock"] },
+    ]);
+    expect(recorded[3]).toEqual({ text: "SELECT 1 AS a", params: [] });
+  });
+
+  it("timeoutMs tuỳ chỉnh đi vào set_config; schema không bao giờ nằm trong văn bản SQL", async () => {
+    const { factory, recorded } = fakeNeon([]);
+    const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory);
+    await db.readOnly([], { timeoutMs: 1234 });
+    expect(recorded[0].params).toEqual(["1234"]);
+    expect(recorded.every((r) => !r.text.includes("jn_mock"))).toBe(true);
+  });
+
+  it("thiếu chuỗi kết nối → DbUnavailableError, không gọi driver", async () => {
+    const { factory } = fakeNeon([]);
+    const db = createNeonClient({ databaseUrl: undefined, dbSchema: "jn_mock" }, factory);
+    await expect(db.readOnly([])).rejects.toBeInstanceOf(DbUnavailableError);
+    expect(factory).not.toHaveBeenCalled();
+  });
+
+  it("lỗi chứa chuỗi kết nối: thông điệp cuối không có bí mật nào", async () => {
+    const boom = Object.assign(new Error(`fetch failed to ${URL_FAKE} user app_user_x`), { name: "TypeError" });
+    const { factory } = fakeNeon(boom);
+    const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory);
+    const err = await db.readOnly([]).catch((e) => e as Error);
+    expect(err).toBeInstanceOf(DbUnavailableError);
+    for (const s of ["HUNTER2pass", "app_user_x", "ep-cool-123", "postgresql://"]) expect(err.message).not.toContain(s);
+    expect(err.message).toContain("Không kết nối được");
+  });
+});
+
+describe("mapDbError (MCP-016)", () => {
+  const env = { databaseUrl: URL_FAKE };
+  it("57014 → hết giờ 5 s", () => {
+    const e = mapDbError(Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" }), env);
+    expect(e).toBeInstanceOf(DbQueryError);
+    expect(e.message).toContain("5 giây");
+  });
+  it("lỗi SQL có SQLSTATE: giữ dòng đầu ≤ 300 ký tự, đã gỡ bí mật", () => {
+    const msg = `relation "x" does not exist ${URL_FAKE}\nLINE 2: dòng hai`;
+    const e = mapDbError(Object.assign(new Error(msg), { code: "42P01" }), env) as DbQueryError;
+    expect(e).toBeInstanceOf(DbQueryError);
+    expect(e.sqlState).toBe("42P01");
+    expect(e.message).not.toContain("HUNTER2pass");
+    expect(e.message).not.toContain("dòng hai");
+    expect(mapDbError(Object.assign(new Error("x".repeat(1000)), { code: "42601" }), env).message.length).toBeLessThanOrEqual(300);
+  });
+  it("hết giờ fetch (TimeoutError / AbortError) → DbQueryError", () => {
+    expect(mapDbError(Object.assign(new Error("t"), { name: "TimeoutError" }), env)).toBeInstanceOf(DbQueryError);
+    expect(mapDbError(Object.assign(new Error("a"), { name: "AbortError" }), env)).toBeInstanceOf(DbQueryError);
+  });
+  it("lỗi mạng → DbUnavailableError chỉ có tên lỗi, mã và host đã che", () => {
+    const e = mapDbError(Object.assign(new Error("getaddrinfo ENOTFOUND ep-cool-123-pooler.us-east-2.aws.neon.tech"), { name: "Error", code: "ENOTFOUND" }), env);
+    expect(e).toBeInstanceOf(DbUnavailableError);
+    expect(e.message).toContain("ENOTFOUND");
+    expect(e.message).not.toContain("ep-cool-123");
+    expect(e.message).toContain("neon.tech");
+  });
+});
