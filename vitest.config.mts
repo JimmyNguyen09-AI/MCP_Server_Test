@@ -9,5 +9,6 @@ export default defineConfig({
     exclude: ["tests/http/**", "node_modules/**"],
     environment: "node",
     testTimeout: 20_000,
+    globalSetup: ["./tests/global-setup.ts"],
   },
 });
