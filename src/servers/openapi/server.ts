@@ -17,7 +17,7 @@ const DEPTH_LEVELS = [LIMITS.MAX_REF_DEPTH, 3, 2, 1, 0] as const;
 
 type Rec = Record<string, unknown>;
 const isObject = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown, max = LIMITS.MAX_TEXT_CHARS): string | undefined => (typeof v === "string" && v !== "" ? (v.length > max ? `${v.slice(0, max)}…` : v) : undefined);
+const str = (v: unknown, max: number = LIMITS.MAX_TEXT_CHARS): string | undefined => (typeof v === "string" && v !== "" ? (v.length > max ? `${v.slice(0, max)}…` : v) : undefined);
 
 interface Loaded {
   spec: Spec;
