@@ -45,6 +45,16 @@ const STARTERS = new Set(["create", "alter", "comment", "insert", "drop", "grant
 const COLUMN_STOPS = new Set(["not", "null", "default", "primary", "unique", "references", "check", "constraint", "collate", "generated", "comment", "auto_increment", "autoincrement", "identity"]);
 const DEFAULT_STOPS = new Set(["not", "primary", "unique", "references", "check", "constraint", "collate", "generated", "comment", "auto_increment", "autoincrement"]);
 const TABLE_CONSTRAINT_STARTS = new Set(["constraint", "primary", "foreign", "unique", "check", "exclude", "like", "key", "index", "fulltext", "spatial"]);
+/** key / index / like cũng là tên cột hợp lệ: chỉ là ràng buộc kiểu MySQL khi theo sau là "(" hoặc "tên (". */
+const AMBIGUOUS_STARTS = new Set(["key", "index", "fulltext", "spatial", "like", "exclude"]);
+
+function startsTableConstraint(toks: Tok[]): boolean {
+  const first = toks[0];
+  if (!first || first.k !== "word" || !TABLE_CONSTRAINT_STARTS.has(first.v)) return false;
+  if (!AMBIGUOUS_STARTS.has(first.v)) return true;
+  if (first.v === "like") return toks[1]?.k !== undefined && isName(toks[1]) && toks.length === 2; // LIKE bảng_khác
+  return isP(toks[1], "(") || (isName(toks[1]) && isP(toks[2], "(")) || (first.v === "key" && isW(toks[1], "index"));
+}
 
 // ---------- Tách từ ----------
 function tokenize(sql: string): { toks: Tok[]; comments: Comment[] } {
@@ -491,7 +501,7 @@ function parseCreateTable(stmt: Stmt, sql: string, comments: Comment[]): TableBu
 
   for (const [a, b] of items) {
     const sub = new Cursor(c.toks.slice(a, b), sql);
-    if (sub.cur && sub.cur.k === "word" && TABLE_CONSTRAINT_STARTS.has(sub.cur.v)) {
+    if (startsTableConstraint(sub.toks)) {
       if (!parseTableConstraint(sub, raw)) {
         /* KEY / INDEX (MySQL), LIKE, EXCLUDE: bỏ */
       }

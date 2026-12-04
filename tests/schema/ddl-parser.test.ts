@@ -82,6 +82,12 @@ describe("parseDdl: CREATE TABLE cơ bản (MCP-020)", () => {
     expect(parseDdl("CREATE TEMP TABLE t (id int);").tables).toHaveLength(1);
   });
 
+  it("cột đặt tên key / index / like không bị nhầm với ràng buộc kiểu MySQL (KEY idx (cột))", () => {
+    const t = one("CREATE TABLE c (id int, key text NOT NULL UNIQUE, index int, \"like\" text, KEY ix_id (id), INDEX (index));");
+    expect(t.columns.map((c) => c.name)).toEqual(["id", "key", "index", "like"]);
+    expect(t.columns[1]).toMatchObject({ type: "text", nullable: false, unique: true });
+  });
+
   it.each([
     ['"Don Hang"', "Don Hang"],
     ["`don_hang`", "don_hang"],
