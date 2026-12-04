@@ -11,14 +11,11 @@ import { DdlError, parseDdl } from "./ddl-parser";
 /** Tên tệp dữ liệu chỉ là tên thuần trong data/ (không `/`, không `..`, không tệp ẩn). */
 const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
-export function defaultDataDir(): string {
-  return join(process.cwd(), "data");
-}
-
 /** Đọc một tệp trong data/. Mọi lỗi đổi thành StructureError sạch (không đường dẫn, không thông điệp hệ điều hành). */
-export function readDataFile(name: string, dataDir = defaultDataDir(), maxBytes = LIMITS.MAX_DDL_BYTES): string {
+export function readDataFile(name: string, dataDir?: string, maxBytes = LIMITS.MAX_DDL_BYTES): string {
   if (!PLAIN_NAME.test(name) || name.includes("..")) throw new StructureError("source_unavailable", "Tên tệp dữ liệu không hợp lệ (chỉ nhận tên thuần trong thư mục data/).");
-  const full = join(dataDir, name);
+  // Đường dẫn mặc định phải "tĩnh" (process.cwd() + "data") để bộ đóng gói biết chỉ cần thư mục data/; thư mục tuỳ chọn chỉ dành cho test.
+  const full = dataDir === undefined ? join(process.cwd(), "data", name) : join(/*turbopackIgnore: true*/ dataDir, name);
   try {
     if (statSync(full).size > maxBytes) throw new StructureError("too_large", `Tệp ${name} quá lớn (tối đa ${maxBytes} byte).`);
     return readFileSync(full, "utf8");
@@ -48,11 +45,10 @@ export function createSchemaServer(deps: { env: Env; dataDir?: string }): McpSer
     inline: true,
     load: ({ ddl }) => {
       if (ddl !== undefined) return ddlToModel(ddl, "tham số ddl");
-      const dir = deps.dataDir ?? defaultDataDir();
-      const key = `${dir}\u0000${deps.env.ddlFile}`;
-      const hit = cache.get(key);
-      if (hit && !deps.dataDir) return hit;
-      const model = ddlToModel(readDataFile(deps.env.ddlFile, dir), deps.env.ddlFile);
+      const key = deps.env.ddlFile;
+      const hit = deps.dataDir ? undefined : cache.get(key);
+      if (hit) return hit;
+      const model = ddlToModel(readDataFile(deps.env.ddlFile, deps.dataDir), deps.env.ddlFile);
       if (!deps.dataDir) cache.set(key, model);
       return model;
     },

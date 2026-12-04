@@ -39,7 +39,7 @@ export function readEnv(source: Record<string, string | undefined> = process.env
     dbSchema: nonEmpty(source.DB_SCHEMA) ?? "jn_mock",
     production,
     testServerToken: nonEmpty(source.TEST_SERVER_TOKEN),
-    ddlFile: nonEmpty(source.SCHEMA_DDL_FILE) ?? "ban-sach.sql",
-    openapiFile: nonEmpty(source.OPENAPI_FILE) ?? "ban-sach.openapi.yaml",
+    ddlFile: nonEmpty(source.SCHEMA_DDL_FILE) ?? "cong-ty.sql",
+    openapiFile: nonEmpty(source.OPENAPI_FILE) ?? "cong-ty.openapi.yaml",
   };
 }

@@ -9,8 +9,8 @@ describe("readEnv (MCP-050)", () => {
     expect(env.enableRowTools).toBe(false);
     expect(env.production).toBe(false);
     expect(env.dbSchema).toBe("jn_mock");
-    expect(env.ddlFile).toBe("ban-sach.sql");
-    expect(env.openapiFile).toBe("ban-sach.openapi.yaml");
+    expect(env.ddlFile).toBe("cong-ty.sql");
+    expect(env.openapiFile).toBe("cong-ty.openapi.yaml");
   });
 
   it("production không đặt ALLOWED_ORIGINS thì không cho trình duyệt nào", () => {

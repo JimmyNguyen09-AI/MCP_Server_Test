@@ -152,7 +152,7 @@ Gói Neon Free tự ngủ sau 5 phút rảnh nên lời gọi đầu có thể c
 ## Server `schema` (DDL)
 
 ### MCP-020 · Nguồn và bộ đọc DDL (M2)
-Nguồn: `data/${SCHEMA_DDL_FILE}` (mặc định `ban-sach.sql`, đóng gói cùng bản deploy) hoặc tham số `ddl` (văn bản truyền thẳng, ≤ 200 000 ký tự, không lưu, không log).
+Nguồn: `data/${SCHEMA_DDL_FILE}` (mặc định `cong-ty.sql`, đóng gói cùng bản deploy) hoặc tham số `ddl` (văn bản truyền thẳng, ≤ 200 000 ký tự, không lưu, không log).
 Bộ đọc **tự viết**, một lượt, không đệ quy (độ sâu ngoặc chỉ là bộ đếm): `CREATE TABLE [IF NOT EXISTS] [schema.]tên`, cột (kiểu, `NOT NULL`, `NULL`, `DEFAULT`, `PRIMARY KEY`, `UNIQUE`, `REFERENCES … ON DELETE/UPDATE`, `CHECK`, `GENERATED`, `COMMENT '…'`),
 ràng buộc bảng (`[CONSTRAINT n] PRIMARY KEY/FOREIGN KEY/UNIQUE/CHECK`), `ALTER TABLE … ADD [CONSTRAINT] FOREIGN KEY/PRIMARY KEY/UNIQUE`, `COMMENT ON TABLE/COLUMN`, ghi chú `--` (cuối dòng cột hoặc dòng ngay trên `CREATE TABLE`); định danh `"…"`, `` `…` ``, `[…]`.
 Mọi câu lệnh khác (`INSERT`, `CREATE INDEX`, `CREATE FUNCTION`, …) **bị đếm và bỏ**, nội dung không lọt vào kết quả hay cảnh báo (chỉ cấu trúc). Khoá bảng bỏ `schema`, không phân biệt hoa thường; trùng tên giữ bảng đầu + cảnh báo.
@@ -161,11 +161,11 @@ Mọi câu lệnh khác (`INSERT`, `CREATE INDEX`, `CREATE FUNCTION`, …) **b�
 
 ### MCP-021 · `list_tables`, `describe_table`, `list_relations` (M2)
 Cùng hình dạng kết quả với `db` (MCP-011, 012; không có `indexes`, `approxRows`, `enumValues`), kèm `source` (chỉ tên tệp, hoặc `"tham số ddl"`) và `warnings`. Mỗi công cụ có tham số tuỳ chọn `ddl`.
-**Nghiệm thu:** trên `data/ban-sach.sql` ra 9 bảng; tên không phân biệt hoa thường; tên lạ → `not_found`; `ddl` hợp lệ thay tệp mẫu; `ddl` > 200 000 ký tự → lỗi xác thực.
+**Nghiệm thu:** trên `data/cong-ty.sql` ra 9 bảng; tên không phân biệt hoa thường; tên lạ → `not_found`; `ddl` hợp lệ thay tệp mẫu; `ddl` > 200 000 ký tự → lỗi xác thực.
 
 ### MCP-022 · DDL mẫu (M2)
-`data/ban-sach.sql`: DDL giả của cửa hàng sách (cùng cấu trúc với bản mock trên Neon, MCP-017). Người dùng thay bằng tệp của mình rồi tự deploy bản của họ, hoặc dùng tham số `ddl`.
-**Nghiệm thu:** `data/ban-sach.sql` không có `INSERT`; có mặt trong bản `next build` + `next start`.
+`data/cong-ty.sql`: DDL giả của cửa hàng sách (cùng cấu trúc với bản mock trên Neon, MCP-017). Người dùng thay bằng tệp của mình rồi tự deploy bản của họ, hoặc dùng tham số `ddl`.
+**Nghiệm thu:** `data/cong-ty.sql` không có `INSERT`; có mặt trong bản `next build` + `next start`.
 
 ### MCP-023 · Cảnh báo riêng tư của `ddl` (M2)
 Văn bản `ddl` / `spec` đi tới service của chính người dùng (không lưu, không log) nhưng vẫn đi qua mạng và nhật ký của nền tảng (Vercel); README nói rõ.
@@ -178,7 +178,7 @@ Văn bản `ddl` / `spec` đi tới service của chính người dùng (không 
 ## Server `openapi`
 
 ### MCP-030 · Nguồn và bộ đọc OpenAPI (M2)
-Nguồn: `data/${OPENAPI_FILE}` (mặc định `ban-sach.openapi.yaml`) hoặc tham số `spec` (≤ 200 000 ký tự). JSON hoặc YAML (`yaml`, giới hạn alias 100), chỉ chấp nhận `openapi: 3.x` (Swagger 2.0 → `unsupported_version`).
+Nguồn: `data/${OPENAPI_FILE}` (mặc định `cong-ty.openapi.yaml`) hoặc tham số `spec` (≤ 200 000 ký tự). JSON hoặc YAML (`yaml`, giới hạn alias 100), chỉ chấp nhận `openapi: 3.x` (Swagger 2.0 → `unsupported_version`).
 **Nghiệm thu:** bảng ca `loadSpec`: JSON, YAML, Swagger 2.0, thiếu `paths`, rỗng, rác, quá 5 MiB, bom alias.
 
 ### MCP-031 · `list_endpoints` (M2)
