@@ -70,7 +70,7 @@ describe("data/cong-ty.sql: DDL mock của công ty giả lập (MCP-017, MCP-02
     expect(col("eng_feature_flags", "id")).toMatchObject({ type: "uuid", default: "gen_random_uuid()" });
     expect(col("hr_contracts", "base_salary").type).toBe("numeric(12,2)");
     expect(col("hr_employees", "created_at").type).toBe("timestamptz"); // giữ nguyên như viết trong DDL (db thì ra "timestamp with time zone")
-    expect(col("hr_employees", "status")).toMatchObject({ enumValues: ["probation", "active", "on_leave", "terminated"], default: "'probation'::employee_status" });
+    expect(col("hr_employees", "status")).toMatchObject({ enumValues: ["probation", "active", "on_leave", "terminated"], default: "'probation'" });
     // cột sinh, identity, CHECK
     expect(col("hr_payslips", "net").generated).toBe("(gross - tax - insurance)");
     expect(col("crm_invoice_lines", "amount").generated).toBe("(quantity * unit_price)");
