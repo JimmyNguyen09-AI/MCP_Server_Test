@@ -240,25 +240,37 @@ export function listRelations(db: DbClient, schema: string): Promise<Relation[]>
 
 ---
 
+## Ghi chú thực hiện (cập nhật sau khi làm, 2026-12-04)
+
+Kế hoạch trên viết trước khi có hai chỉ đạo đổi hướng giữa chừng (bộ dữ liệu mock **công ty công nghệ 48 bảng** thay cho cửa hàng sách; công cụ cấu trúc phong phú hơn). Cái đã đổi so với các Task ở trên:
+
+- **Một mô hình, một bộ công cụ, hai bộ nạp.** `src/lib/structure/` (`StructureModel`, `finalizeModel`, `registerStructureTools`) phục vụ cả `db` (nạp catalog Postgres bằng một giao dịch READ ONLY) và `schema` (nạp từ DDL). Thay vì ba công cụ ở Task 4 / 6 / 8, có **sáu**: `list_tables` (filter / group / limit / offset, mô tả và nhóm lấy từ thẻ đầu COMMENT), `describe_table` (khoá ngoại ĐI và ĐẾN, chỉ mục, cột sinh, enum), `list_relations` (lọc theo bảng và độ sâu, nhiều-nhiều suy ra), `list_views`, `describe_view`, `schema_overview`. Hệ quả: tên bảng chỉ được đối chiếu trong bộ nhớ, không bao giờ vào SQL (trừ `sample_rows`, qua danh sách catalog + `quoteIdent`).
+- **Dữ liệu mock:** `data/cong-ty.sql` (48 bảng, 29 enum, 5 view, chỉ mục, COMMENT) + bộ sinh tất định `scripts/mock/` (~43 000 dòng) + `npm run db:seed` đã chạy thật trên Neon hai lần (lần hai = thay mới); role chỉ-đọc `jn_mock_ro` tạo được bằng SQL.
+- **`run_select` có lớp thứ ba** (`EXPLAIN (VERBOSE, FORMAT JSON)` + `planTouchesOnlySchema`) ngoài bộ lọc từ vựng và giao dịch READ ONLY; đã kiểm từng lớp tự đứng được trên Neon thật (kể cả với chuỗi owner).
+- **Phát hiện khi làm (đều có test):** (1) SDK v2 `createMcpHandler` trả luồng SSE ngắn cho client dòng 2025 và JSON cho client 2026; cả hai chạy được. (2) Công cụ không tồn tại là lỗi giao thức, không phải `isError`. (3) Bom `$ref` không chu trình làm hết bộ nhớ → thêm ngân sách 50 000 nút. (4) Cột tên `key` bị bộ đọc DDL nhầm với ràng buộc kiểu MySQL (bắt được nhờ kiểm dữ liệu sinh theo DDL). (5) Gói Neon Free vừa ngủ dậy có thể lỗi mạng một lần → thử lại một lần. (6) Driver mặc định đổi `date` thành `Date` của JS (lệch múi giờ) → giữ nguyên chuỗi Postgres.
+- **TDD:** các Task viết test đỏ trước rồi mới cài, **trừ** `src/servers/db/client.ts` và `catalog.ts` (viết bản nháp trước, test sau; bù bằng kiểm đột biến: đổi `readOnly: true` thành `false` và nối chuỗi schema vào SQL đều làm test đỏ) và bộ sinh dữ liệu `scripts/mock/` (viết trước, rồi viết bộ bất biến dựa trên DDL; 2 lỗi thật được bộ bất biến bắt).
+
 ## Tự quyết
 
-1. **Dòng SDK v2 (`@modelcontextprotocol/server` 2.4.0, Apache-2.0), không phải `@modelcontextprotocol/sdk` v1.** `@modelcontextprotocol/sdk` 1.32.2 là dòng bảo trì (README của gói: nhận sửa lỗi và vá bảo mật ít nhất 6 tháng sau 2026-07-27, tức tới khoảng đầu 2027), còn hướng dẫn Vercel hiện hành (cập nhật 2026-09-18) dùng `mcp-handler@2` + `@modelcontextprotocol/server@2`. Dịch vụ mới nên bắt đầu ở dòng đang được hỗ trợ. Tương thích client được kiểm bằng test: client dòng v1 (1.32.2) và client v2 đều nối được (phần tương thích nằm trong `tests/http`).
-2. **Không dùng gói adapter `mcp-handler`.** `createMcpHandler` đã có sẵn trong `@modelcontextprotocol/server` 2.x (web-standard `Request → Response`, không trạng thái mặc định, giới hạn cỡ thân `maxRequestBodySize`, trả 405 cho GET / DELETE); `mcp-handler` chỉ bọc lại và thêm trợ giúp OAuth mà ta không dùng. Bỏ nó = một phụ thuộc ít hơn và toàn quyền với CORS / Bearer.
-3. **Mỗi server một route cố định** (`/api/db`, `/api/schema`, `/api/openapi`) và một route động `/api/test/[name]` cho bộ thử (một chỗ để kiểm cổng `ENABLE_TEST_SERVERS`).
-4. **Phản hồi JSON thường** (`responseMode: "auto"`): không SSE dài; chỉ `hay-loi` cố ý tạo luồng SSE cụt.
+1. **Dòng SDK v2 (`@modelcontextprotocol/server` 2.4.0, Apache-2.0), không phải `@modelcontextprotocol/sdk` v1.** v1 là dòng bảo trì (README của gói: sửa lỗi / vá bảo mật tối thiểu 6 tháng sau 2026-07-27), còn hướng dẫn Vercel hiện hành (2026-09-18) dùng `mcp-handler@2` + `@modelcontextprotocol/server@2`. Tương thích client được **kiểm bằng test**: client v1 (1.32.2) và client v2 (2.4.0) cùng chạy bộ `tests/http` trên `next start` thật.
+2. **Không dùng gói adapter `mcp-handler`.** `createMcpHandler` đã có sẵn trong `@modelcontextprotocol/server` 2.x (web-standard `Request → Response`, không trạng thái mặc định, `maxRequestBodySize`, 405 cho GET / DELETE); `mcp-handler` chỉ bọc lại và thêm trợ giúp OAuth ta không dùng. Ít một phụ thuộc, toàn quyền với CORS / Bearer.
+3. **Mỗi server một route cố định** (`/api/db`, `/api/schema`, `/api/openapi`) và một route động `/api/test/[name]` với bảng đăng ký cố định (một chỗ kiểm cổng `ENABLE_TEST_SERVERS`; tên như `constructor` / `__proto__` / `../x` đều 404).
+4. **Phản hồi:** để SDK tự chọn (JSON cho client 2026, luồng SSE ngắn cho client 2025); không SSE đứng riêng. `hay-loi` cố ý tạo luồng cụt.
 5. **`ALLOWED_ORIGINS` mặc định chặt:** ngoài production cho `localhost` / `127.0.0.1` mọi cổng; production không đặt = không cho trình duyệt nào (gọi giữa máy chủ không có `Origin` vẫn qua, vẫn phải qua Bearer).
-6. **Đóng mặc định cho công cụ đọc dòng ở production:** `ENABLE_ROW_TOOLS=true` mà thiếu `MCP_AUTH_TOKEN` thì không đăng ký `sample_rows` / `run_select` (đây là điều bạn chưa duyệt: xem câu hỏi trong báo cáo).
-7. **`run_select`: bộ lọc từ vựng cố ý khắt khe** (cấm hẳn `--`, `/*`, `\`, `$`, `&`, `;` giữa câu; danh sách hàm cho phép; từ cấm) để không phụ thuộc việc bộ tách từ của ta khớp với của Postgres; kèm `EXPLAIN (FORMAT JSON)` kiểm mọi bảng thuộc `jn_mock`. Đánh đổi: một số câu hợp lệ bị từ chối (chuỗi chứa `--`, danh sách cột đặt tên `CTE(a, b)`).
-8. **Một `DB_SCHEMA` (mặc định `jn_mock`)** kiểm bằng `^[a-z_][a-z0-9_]{0,62}$`, để người dùng trỏ vào schema của họ khi tự deploy bản riêng.
-9. **DDL mẫu dùng chung:** `data/ban-sach.sql` vừa là nguồn của server `schema` vừa là DDL của script seed, nên hai server nhất quán.
-10. **Kết quả công cụ:** vừa `structuredContent` vừa `text` JSON gọn; không khai `outputSchema`. Lỗi nghiệp vụ trả `isError: true` với `{"error":{"code","message"}}` (lỗi xác thực tham số do SDK trả cũng ở dạng `isError`). Trần 64 KiB cho công cụ sản phẩm; `hay-loi` cố ý vượt.
-11. **Tên tệp dữ liệu chỉ là tên thuần trong `data/`** (không `/`, không `..`) để không đọc được tệp tuỳ ý qua biến môi trường.
-12. **`channel_binding=require` trong chuỗi Neon:** driver `@neondatabase/serverless` 1.2.2 không đọc tham số này ở đường HTTP (`neon()`): kiểm thật bằng `SELECT 1` cả có và không có tham số, đều thành công (log `/tmp/mcp-logs/neon-probe-channel-binding.log`). Ta chỉ dùng HTTP nên giữ nguyên chuỗi. Đường WebSocket (`Pool` / `Client`) không dùng vì TLS kết thúc ở proxy của Neon, không thể ràng kênh.
-13. **Runtime ưu tiên `DATABASE_URL_READONLY`** (role `jn_mock_ro` chỉ SELECT trên `jn_mock`), rơi về `DATABASE_URL`; script seed dùng `DATABASE_URL_ADMIN ?? DATABASE_URL`. Role owner của database thử có toàn quyền nên các lớp an toàn ở mức truy vấn (giao dịch READ ONLY, `statement_timeout`, `search_path`, bộ lọc SQL, `EXPLAIN`) là bắt buộc, không dựa vào quyền của role.
-14. **Không tự chọn giấy phép** (không có `LICENSE`); ghi vào câu hỏi bàn giao.
+6. **Xác thực chỉ bật khi có `MCP_AUTH_TOKEN`** (đúng chỉ đạo); thêm **đóng mặc định** cho công cụ đọc dòng ở production khi thiếu token. Câu hỏi cho chủ dự án: có muốn đòi token ở production **bắt buộc** (không cho chạy khi thiếu) không?
+7. **`run_select`: bộ lọc từ vựng cố ý khắt khe** (cấm hẳn `--`, `/*`, `\`, `$`, `&`, `;` giữa câu; danh sách hàm cho phép; từ cấm) để không phụ thuộc việc bộ tách từ của ta khớp với Postgres; đánh đổi: một số câu hợp lệ bị từ chối (chuỗi chứa `--`, `CTE(a, b)`, `generate_series`).
+8. **`DB_SCHEMA` (mặc định `jn_mock`)** kiểm `^[a-z_][a-z0-9_]{0,62}$`, để người dùng trỏ vào schema của họ khi tự deploy bản riêng.
+9. **DDL mẫu dùng chung** (`data/cong-ty.sql`) cho server `schema` và seed: hai nguồn cấu trúc nhất quán. 48 bảng (cao hơn mục tiêu 30–40 của chỉ đạo) vì sáu mảng người dùng liệt kê cần đủ bảng.
+10. **Kết quả công cụ:** vừa `structuredContent` vừa `text` JSON gọn, kèm `summary` một dòng; không khai `outputSchema`. Lỗi nghiệp vụ `isError: true` + `{"error":{"code","message"}}`. Trần 64 KiB cho công cụ sản phẩm; `hay-loi` cố ý vượt.
+11. **Tên tệp dữ liệu chỉ là tên thuần trong `data/`**; đường dẫn đọc tệp là tĩnh (`process.cwd()` + `data`) để bộ đóng gói biết chỉ cần thư mục này (đã kiểm trong vết `.nft.json` của bản build).
+12. **`channel_binding=require` trong chuỗi Neon:** driver `@neondatabase/serverless` 1.2.2 không đọc tham số này ở đường HTTP (`neon()`): kiểm thật bằng `SELECT 1` có và không có tham số, đều thành công (`/tmp/mcp-logs/neon-probe-channel-binding.log`). Ta chỉ dùng HTTP; đường WebSocket không dùng (TLS kết thúc ở proxy của Neon).
+13. **Runtime ưu tiên `DATABASE_URL_READONLY`**, rơi về `DATABASE_URL`; seed dùng `DATABASE_URL_ADMIN ?? DATABASE_URL`. Role owner có toàn quyền nên các lớp an toàn ở mức truy vấn là bắt buộc, không dựa vào quyền của role.
+14. **`images.unoptimized: true` và `outputFileTracingRoot`** trong `next.config.ts`: không nạp `sharp` / libvips (LGPL, phụ thuộc tuỳ chọn của Next) và không để Next đoán nhầm gốc truy vết khi thư mục cha có `package-lock.json` khác.
+15. **Số liệu thô của Postgres:** `bigint` / `numeric` đến dạng chuỗi (nguyên văn, không mất độ chính xác); `date` / `timestamp` giữ chuỗi Postgres (driver mặc định đổi thành `Date` của JS, lệch múi giờ).
+16. **Không tự chọn giấy phép** (không có `LICENSE`); ghi vào câu hỏi bàn giao.
 
 ## Việc sau (KHÔNG làm ở đợt này)
 
-- Nửa B: máy khách MCP trong app, Cài đặt › MCP, ngăn lưu, sổ công cụ chung, hộp duyệt, vòng gọi công cụ, `ChatRequest` / proxy mang công cụ động, spike phiếu hay tool call (M5–M8 của thiết kế).
-- Tìm web (M9), HUB, Postgres thật ngoài dữ liệu mock, OAuth cho server (hiện chỉ Bearer tĩnh), giới hạn tốc độ (WAF của Vercel / `@vercel/firewall`).
-- Deploy thật lên Vercel, tạo repo GitHub, chọn giấy phép: cần người dùng.
+- Nửa B: máy khách MCP trong app, Cài đặt › MCP, ngăn lưu, sổ công cụ chung, hộp duyệt, vòng gọi công cụ, `ChatRequest` / proxy mang công cụ động, spike phiếu hay tool call (M5–M8 của thiết kế ở repo ứng dụng).
+- Tìm web (M9), HUB, Postgres ngoài dữ liệu mock, OAuth cho server (hiện chỉ Bearer tĩnh), giới hạn tốc độ (WAF của Vercel / `@vercel/firewall`).
+- Deploy thật lên Vercel (khởi động nguội, hành vi luồng cụt và giới hạn thực tế chưa kiểm), tạo repo GitHub, chọn giấy phép: cần người dùng.
