@@ -781,3 +781,10 @@ export function parseDdl(sql: string): DdlParse {
 
   return { tables: tables.map((t) => t.raw), views, enums, warnings, skippedStatements: skipped };
 }
+
+/** Tách văn bản SQL thành từng câu lệnh (đúng văn bản gốc, bỏ ghi chú giữa các câu và câu rỗng). Dùng cho script seed. */
+export function splitSqlStatements(sql: string): string[] {
+  const { toks } = tokenize(sql);
+  const { stmts } = splitStatements(toks);
+  return stmts.map((s) => sql.slice(s.toks[0].start, s.toks[s.toks.length - 1].end).trim()).filter((s) => s !== "");
+}
