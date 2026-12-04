@@ -60,6 +60,17 @@ describe("createNeonClient (MCP-010)", () => {
   });
 });
 
+describe("createNeonClient: ngày giờ trả về nguyên văn Postgres (không đổi múi giờ)", () => {
+  it("date / timestamp / timestamptz / interval không bị đổi thành Date của JS; kiểu khác dùng bộ phân tích mặc định", async () => {
+    const { factory } = fakeNeon([[]]);
+    const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory);
+    await db.readOnly([]);
+    const opts = (factory as unknown as { mock: { calls: Array<[string, { types: { getTypeParser(oid: number): (v: string) => unknown } }]> } }).mock.calls[0][1];
+    for (const oid of [1082, 1114, 1184, 1186]) expect(opts.types.getTypeParser(oid)("2026-11-01")).toBe("2026-11-01");
+    expect(opts.types.getTypeParser(23)("42")).toBe(42); // int4
+  });
+});
+
 describe("createNeonClient: thử lại khi gói miễn phí đang thức dậy (MCP-016)", () => {
   function flaky(failures: Error[], ok: unknown[][]) {
     let n = 0;

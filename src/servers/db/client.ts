@@ -1,4 +1,4 @@
-import { neon } from "@neondatabase/serverless";
+import { neon, types } from "@neondatabase/serverless";
 import type { Env } from "@/lib/env";
 import { connectionSecrets, maskHost, redact } from "@/lib/redact";
 
@@ -51,6 +51,14 @@ export function mapDbError(err: unknown, env: Pick<Env, "databaseUrl">): DbUnava
 
 type NeonFactory = typeof neon;
 
+/** date, time, timestamp, timestamptz, timetz, interval: giữ nguyên chuỗi của Postgres (driver mặc định đổi thành Date theo múi giờ máy chủ). */
+const RAW_TEXT_OIDS = new Set([1082, 1083, 1114, 1184, 1186, 1266]);
+const NEON_OPTIONS = {
+  types: {
+    getTypeParser: (oid: number, format?: "text" | "binary") => (RAW_TEXT_OIDS.has(oid) ? (v: string) => v : types.getTypeParser(oid, format)),
+  },
+};
+
 /** Bản thật: `neon()` qua HTTP, `sql.transaction` với readOnly. `channel_binding` trong chuỗi kết nối được bỏ qua ở đường HTTP. */
 export function createNeonClient(
   env: Pick<Env, "databaseUrl" | "dbSchema">,
@@ -71,7 +79,7 @@ export function createNeonClient(
       // Chỉ thử lại lỗi KẾT NỐI (an toàn vì mọi truy vấn đều chỉ-đọc); không thử lại lỗi SQL hay hết giờ.
       for (let attempt = 1; ; attempt++) {
         try {
-          const sql = neonFactory(env.databaseUrl);
+          const sql = neonFactory(env.databaseUrl, NEON_OPTIONS as never);
           const results = await sql.transaction((txn) => [...prelude, ...queries].map((q) => txn.query(q.text, q.params ?? [])), {
             readOnly: true,
             fetchOptions: { signal: AbortSignal.timeout(timeoutMs + 3000) },
