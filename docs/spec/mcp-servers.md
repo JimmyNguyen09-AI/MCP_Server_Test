@@ -17,6 +17,7 @@ Ngoài phạm vi: máy khách MCP trong app, sổ công cụ, hộp duyệt, tì
 **Nghiệm thu:** mọi công cụ sản phẩm có `readOnlyHint: true`; README nêu ranh giới.
 
 ### MCP-002 · Bố cục route (M1)
+- **Khả năng khai báo:** `tools.listChanged` luôn là `false` ở mọi server (dịch vụ không trạng thái, `GET` trả 405, không có luồng đẩy thông báo). SDK mặc định `true` nên mọi server đi qua `createMcpServer` (`src/lib/mcp/server-options.ts`); `tests/servers/capabilities.test.ts` kiểm cả mười server và chặn `new McpServer(` ở nơi khác. Client muốn cập nhật danh sách công cụ thì gọi lại `tools/list`.
 Một service Next.js (App Router, route handler), mỗi server một route:
 
 | Server | Đường dẫn | Loại | Điều kiện |

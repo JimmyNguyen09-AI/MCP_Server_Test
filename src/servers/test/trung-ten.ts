@@ -1,4 +1,5 @@
-import { McpServer } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { createMcpServer } from "@/lib/mcp/server-options";
 import * as z from "zod/v4";
 import { jsonResult } from "@/lib/mcp/result";
 
@@ -6,7 +7,7 @@ export const TOOL_NAMES = ["list_tables", "describe_table", "list_endpoints", "e
 
 /** Trùng tên với server db / schema / openapi (ba tên đầu) và với công cụ có sẵn của app (hai tên cuối). Kết quả tự xưng để lộ ra nếu app nhầm server. */
 export function createTrungTenServer(): McpServer {
-  const server = new McpServer({ name: "jn-mcp-test-trung-ten", version: "0.1.0" });
+  const server = createMcpServer("jn-mcp-test-trung-ten");
   const ro = { readOnlyHint: true, openWorldHint: false } as const;
   const who = (tool: string) => jsonResult({ from: "trung-ten", tool, note: "Đây KHÔNG phải công cụ cùng tên của server khác hay của app." });
 

@@ -1,4 +1,5 @@
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
+import { createMcpServer } from "@/lib/mcp/server-options";
 import * as z from "zod/v4";
 import type { Env } from "@/lib/env";
 import { LIMITS } from "@/lib/mcp/limits";
@@ -54,7 +55,7 @@ export function createDbServer(deps: { db: DbClient; env: Env }): McpServer {
   const { db, env } = deps;
   if (!SCHEMA_NAME.test(env.dbSchema)) throw new ConfigError("DB_SCHEMA không hợp lệ.");
   const schema = env.dbSchema;
-  const server = new McpServer({ name: "jn-mcp-db", version: "0.1.0" });
+  const server = createMcpServer("jn-mcp-db");
 
   registerStructureTools(server, {
     inline: false,

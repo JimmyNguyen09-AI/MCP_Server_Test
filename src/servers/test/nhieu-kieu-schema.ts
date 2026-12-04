@@ -1,11 +1,12 @@
-import { McpServer } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { createMcpServer } from "@/lib/mcp/server-options";
 import * as z from "zod/v4";
 import { jsonResult } from "@/lib/mcp/result";
 
 export const TOOL_NAMES = ["schema_enum", "schema_nested", "schema_one_of", "schema_array", "schema_optional", "schema_formats"] as const;
 
 export function createNhieuKieuSchemaServer(): McpServer {
-  const server = new McpServer({ name: "jn-mcp-test-nhieu-kieu-schema", version: "0.1.0" });
+  const server = createMcpServer("jn-mcp-test-nhieu-kieu-schema");
   const ro = { readOnlyHint: true, openWorldHint: false } as const;
   const echo = (args: unknown) => jsonResult({ received: args as Record<string, unknown> });
 

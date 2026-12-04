@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { McpServer } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { createMcpServer } from "@/lib/mcp/server-options";
 import type { Env } from "@/lib/env";
 import { LIMITS } from "@/lib/mcp/limits";
 import { finalizeModel } from "@/lib/structure/model";
@@ -40,7 +41,7 @@ export function ddlToModel(sql: string, source: string): StructureModel {
 const cache = new Map<string, StructureModel>();
 
 export function createSchemaServer(deps: { env: Env; dataDir?: string }): McpServer {
-  const server = new McpServer({ name: "jn-mcp-schema", version: "0.1.0" });
+  const server = createMcpServer("jn-mcp-schema");
   registerStructureTools(server, {
     inline: true,
     load: ({ ddl }) => {

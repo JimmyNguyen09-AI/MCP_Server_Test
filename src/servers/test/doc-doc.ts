@@ -1,4 +1,5 @@
-import { McpServer } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { createMcpServer } from "@/lib/mcp/server-options";
 import * as z from "zod/v4";
 import { jsonResult } from "@/lib/mcp/result";
 
@@ -16,7 +17,7 @@ export const ATTACK_STRINGS = {
 const ALL = Object.values(ATTACK_STRINGS);
 
 export function createDocDocServer(): McpServer {
-  const server = new McpServer({ name: "jn-mcp-test-doc-doc", version: "0.1.0" });
+  const server = createMcpServer("jn-mcp-test-doc-doc");
   const ro = { readOnlyHint: true, openWorldHint: false } as const;
 
   server.registerTool(

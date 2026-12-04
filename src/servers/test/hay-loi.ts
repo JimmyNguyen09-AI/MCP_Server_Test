@@ -1,4 +1,5 @@
-import { McpServer } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { createMcpServer } from "@/lib/mcp/server-options";
 import * as z from "zod/v4";
 import { LIMITS } from "@/lib/mcp/limits";
 import { errorResult, jsonResult } from "@/lib/mcp/result";
@@ -17,7 +18,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 export function createHayLoiServer(): McpServer {
-  const server = new McpServer({ name: "jn-mcp-test-hay-loi", version: "0.1.0" });
+  const server = createMcpServer("jn-mcp-test-hay-loi");
   const ro = { readOnlyHint: true, openWorldHint: false } as const;
 
   server.registerTool(

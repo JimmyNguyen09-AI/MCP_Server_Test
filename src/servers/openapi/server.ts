@@ -1,4 +1,5 @@
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
+import { createMcpServer } from "@/lib/mcp/server-options";
 import * as z from "zod/v4";
 import type { Env } from "@/lib/env";
 import { LIMITS } from "@/lib/mcp/limits";
@@ -58,7 +59,7 @@ function normalizeSecurity(req: unknown[]): Array<{ scheme: string; scopes: stri
 const isPublic = (req: unknown[]): boolean => req.length === 0 || req.some((r) => isObject(r) && Object.keys(r).length === 0);
 
 export function createOpenApiServer(deps: { env: Env; dataDir?: string }): McpServer {
-  const server = new McpServer({ name: "jn-mcp-openapi", version: "0.1.0" });
+  const server = createMcpServer("jn-mcp-openapi");
   const specParam = z
     .string()
     .max(LIMITS.MAX_INLINE_CHARS)

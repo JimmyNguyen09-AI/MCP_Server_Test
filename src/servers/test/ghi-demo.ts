@@ -1,4 +1,5 @@
-import { McpServer } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { createMcpServer } from "@/lib/mcp/server-options";
 import * as z from "zod/v4";
 import { jsonResult } from "@/lib/mcp/result";
 
@@ -20,7 +21,7 @@ const write = (tool: string, args: unknown, extra: Record<string, unknown> = {})
 };
 
 export function createGhiDemoServer(): McpServer {
-  const server = new McpServer({ name: "jn-mcp-test-ghi-demo", version: "0.1.0" });
+  const server = createMcpServer("jn-mcp-test-ghi-demo");
   const writer = { readOnlyHint: false, idempotentHint: false, openWorldHint: false } as const;
 
   server.registerTool(
