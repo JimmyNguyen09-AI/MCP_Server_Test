@@ -1,0 +1,42 @@
+{
+  "name": "jn-mcp-servers",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Các MCP server dùng chung (db trên Neon, schema từ DDL, openapi, bộ server thử). Next.js, chạy không trạng thái, deploy được trên Vercel Hobby.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev -p 3420",
+    "build": "next build",
+    "start": "next start -p 3420",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint",
+    "test": "vitest run",
+    "test:http": "node scripts/test-http.mjs",
+    "db:seed": "tsx scripts/seed.ts",
+    "demo": "tsx scripts/demo-http.ts",
+    "licenses": "node scripts/licenses.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "@neondatabase/serverless": "1.2.2",
+    "next": "16.5.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
