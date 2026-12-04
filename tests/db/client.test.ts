@@ -6,7 +6,7 @@ const URL_FAKE = "postgresql://app_user_x:HUNTER2pass@ep-cool-123-pooler.us-east
 function fakeNeon(results: unknown[][] | Error) {
   const recorded: Array<{ text: string; params: unknown[] }> = [];
   const calls: Array<{ opts: { readOnly?: boolean; fetchOptions?: { signal?: AbortSignal } } }> = [];
-  const factory = vi.fn((_url: string) => ({
+  const factory = vi.fn(() => ({
     transaction: async (fn: (txn: { query: (t: string, p: unknown[]) => unknown }) => unknown[], opts: never) => {
       const queries = fn({ query: (text, params) => ({ text, params }) }) as Array<{ text: string; params: unknown[] }>;
       recorded.push(...queries);
@@ -53,7 +53,7 @@ describe("createNeonClient (MCP-010)", () => {
     const boom = Object.assign(new Error(`fetch failed to ${URL_FAKE} user app_user_x`), { name: "TypeError" });
     const { factory } = fakeNeon(boom);
     const db = createNeonClient({ databaseUrl: URL_FAKE, dbSchema: "jn_mock" }, factory);
-    const err = await db.readOnly([]).catch((e) => e as Error);
+    const err = (await db.readOnly([]).catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(DbUnavailableError);
     for (const s of ["HUNTER2pass", "app_user_x", "ep-cool-123", "postgresql://"]) expect(err.message).not.toContain(s);
     expect(err.message).toContain("Không kết nối được");
