@@ -139,6 +139,7 @@ paths:
 describe("resolveRefs (MCP-034)", () => {
   const opts: DerefOptions = { maxDepth: 6, maxProperties: 60, maxText: 500 };
   const spec = {
+    paths: {},
     components: {
       schemas: {
         Khach: { type: "object", properties: { ten: { type: "string" }, don: { type: "array", items: { $ref: "#/components/schemas/Don" } } } },
@@ -211,7 +212,7 @@ describe("resolveRefs (MCP-034)", () => {
     }
     const bomb = { components: { schemas } };
     const started = Date.now();
-    const r = resolveRefs({ $ref: "#/components/schemas/S0" }, bomb as never, { ...opts, maxDepth: 9 });
+    const r = resolveRefs({ $ref: "#/components/schemas/S0" }, { paths: {}, ...bomb }, { ...opts, maxDepth: 9 });
     expect(Date.now() - started).toBeLessThan(3000);
     expect(r.truncated).toBe(true);
     expect(JSON.stringify(r.value).length).toBeLessThan(8_000_000);
