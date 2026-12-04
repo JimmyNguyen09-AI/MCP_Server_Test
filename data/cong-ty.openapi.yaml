@@ -1,0 +1,623 @@
+# JN MCP mock: API nội bộ GIẢ của công ty giả lập "Lam Mẫu Technologies" (hư cấu). Mọi địa chỉ, tên, email đều giả.
+openapi: 3.1.0
+info:
+  title: Lam Mẫu Work API (giả lập)
+  version: 1.4.0
+  description: |
+    API nội bộ của công ty giả lập, dùng làm dữ liệu mẫu cho server MCP `openapi`.
+    Gồm bốn nhóm: Nhân sự, Dự án, Kinh doanh, Hệ thống.
+servers:
+  - url: https://api.lam-mau.example.com/v1
+    description: Máy chủ giả (không có thật)
+tags:
+  - { name: Nhân sự, description: Phòng ban, nhân viên, nghỉ phép }
+  - { name: Dự án, description: Dự án, sprint, issue, bình luận }
+  - { name: Kinh doanh, description: Khách hàng, hoá đơn, thanh toán, vé hỗ trợ }
+  - { name: Hệ thống, description: Sức khoẻ dịch vụ, nhật ký kiểm toán, tệp }
+security:
+  - bearerAuth: []
+paths:
+  /departments:
+    get:
+      operationId: listDepartments
+      tags: [Nhân sự]
+      summary: Danh sách phòng ban
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - { name: parent_id, in: query, description: Chỉ lấy phòng ban con của phòng ban này., schema: { type: integer, format: int64 } }
+      responses:
+        "200": { description: Danh sách phòng ban., content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Department" } }, next_page: { type: [integer, "null"] } } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      operationId: createDepartment
+      tags: [Nhân sự]
+      summary: Tạo phòng ban
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DepartmentCreate" } } }
+      responses:
+        "201": { description: Đã tạo., content: { application/json: { schema: { $ref: "#/components/schemas/Department" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /departments/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      operationId: getDepartment
+      tags: [Nhân sự]
+      summary: Chi tiết phòng ban (kèm phòng ban cha)
+      responses:
+        "200": { description: Phòng ban., content: { application/json: { schema: { $ref: "#/components/schemas/Department" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /employees:
+    get:
+      operationId: listEmployees
+      tags: [Nhân sự]
+      summary: Danh sách nhân viên
+      description: Lọc theo phòng ban và trạng thái; phân trang bằng page / limit.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - { name: department_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/EmployeeStatus" } }
+        - { name: q, in: query, description: Tìm theo tên hoặc mã nhân viên., schema: { type: string, maxLength: 100 } }
+      responses:
+        "200": { description: Danh sách nhân viên., content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Employee" } }, total: { type: integer } } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      operationId: createEmployee
+      tags: [Nhân sự]
+      summary: Tạo nhân viên
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: "#/components/schemas/EmployeeCreate" }, examples: { mau: { summary: Ví dụ, value: { full_name: Nhân viên Mẫu 0321, email: nv0321@example.com, department_id: 3, title_id: 4, hired_on: "2026-11-01" } } } }
+      responses:
+        "201": { description: Đã tạo., content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: Email hoặc mã nhân viên đã tồn tại., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /employees/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      operationId: getEmployee
+      tags: [Nhân sự]
+      summary: Chi tiết nhân viên (kèm phòng ban và quản lý)
+      responses:
+        "200": { description: Nhân viên., content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateEmployee
+      tags: [Nhân sự]
+      summary: Sửa nhân viên
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EmployeeUpdate" } } }
+      responses:
+        "200": { description: Đã sửa., content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteEmployee
+      tags: [Nhân sự]
+      summary: Xoá nhân viên (đã ngừng dùng, thay bằng PATCH status = terminated)
+      deprecated: true
+      responses:
+        "204": { description: Đã xoá. }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /employees/{id}/leave-requests:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      operationId: listEmployeeLeaveRequests
+      tags: [Nhân sự]
+      summary: Đơn nghỉ phép của một nhân viên
+      responses:
+        "200": { description: Danh sách đơn., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/LeaveRequest" } } } } }
+  /leave-requests:
+    post:
+      operationId: createLeaveRequest
+      tags: [Nhân sự]
+      summary: Gửi đơn nghỉ phép
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LeaveRequestCreate" } } }
+      responses:
+        "201": { description: Đã gửi., content: { application/json: { schema: { $ref: "#/components/schemas/LeaveRequest" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [Dự án]
+      summary: Danh sách dự án
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - { name: status, in: query, schema: { type: string, enum: [planned, active, on_hold, completed, cancelled] } }
+      responses:
+        "200": { description: Danh sách dự án., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Project" } } } } }
+    post:
+      operationId: createProject
+      tags: [Dự án]
+      summary: Tạo dự án
+      security:
+        - oauth2: [write:projects]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProjectCreate" } } }
+      responses:
+        "201": { description: Đã tạo., content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+        "403": { description: Thiếu quyền write:projects., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /projects/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      operationId: getProject
+      tags: [Dự án]
+      summary: Chi tiết dự án
+      responses:
+        "200": { description: Dự án., content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /projects/{id}/sprints:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      operationId: listProjectSprints
+      tags: [Dự án]
+      summary: Các sprint của dự án (nối tiếp nhau)
+      responses:
+        "200": { description: Danh sách sprint., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Sprint" } } } } }
+  /issues:
+    get:
+      operationId: listIssues
+      tags: [Dự án]
+      summary: Danh sách issue
+      description: Lọc theo dự án, sprint, người được giao, trạng thái.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - { name: project_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: sprint_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: assignee_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: status, in: query, style: form, explode: false, schema: { type: array, items: { $ref: "#/components/schemas/IssueStatus" } } }
+      responses:
+        "200": { description: Danh sách issue., content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Issue" } }, total: { type: integer } } } } } }
+    post:
+      operationId: createIssue
+      tags: [Dự án]
+      summary: Tạo issue
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/IssueCreate" } } }
+      responses:
+        "201": { description: Đã tạo., content: { application/json: { schema: { $ref: "#/components/schemas/Issue" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /issues/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      operationId: getIssue
+      tags: [Dự án]
+      summary: Chi tiết issue (kèm người được giao và bình luận)
+      responses:
+        "200": { description: Issue., content: { application/json: { schema: { $ref: "#/components/schemas/Issue" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateIssue
+      tags: [Dự án]
+      summary: Sửa issue (đổi trạng thái, giao việc, điểm ước lượng)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/IssueUpdate" } } }
+      responses:
+        "200": { description: Đã sửa., content: { application/json: { schema: { $ref: "#/components/schemas/Issue" } } } }
+  /issues/{id}/comments:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      operationId: listIssueComments
+      tags: [Dự án]
+      summary: Bình luận của issue
+      responses:
+        "200": { description: Danh sách bình luận., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Comment" } } } } }
+    post:
+      operationId: addIssueComment
+      tags: [Dự án]
+      summary: Thêm bình luận
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, minLength: 1, maxLength: 5000 } } } } }
+      responses:
+        "201": { description: Đã thêm., content: { application/json: { schema: { $ref: "#/components/schemas/Comment" } } } }
+  /customers:
+    get:
+      operationId: listCustomers
+      tags: [Kinh doanh]
+      summary: Danh sách khách hàng
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - { name: tier, in: query, schema: { type: string, enum: [free, standard, premium, enterprise] } }
+      responses:
+        "200": { description: Danh sách khách hàng., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Customer" } } } } }
+    post:
+      operationId: createCustomer
+      tags: [Kinh doanh]
+      summary: Tạo khách hàng
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CustomerCreate" } } }
+      responses:
+        "201": { description: Đã tạo., content: { application/json: { schema: { $ref: "#/components/schemas/Customer" } } } }
+  /customers/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      operationId: getCustomer
+      tags: [Kinh doanh]
+      summary: Chi tiết khách hàng (kèm tập đoàn mẹ và liên hệ)
+      responses:
+        "200": { description: Khách hàng., content: { application/json: { schema: { $ref: "#/components/schemas/Customer" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /invoices:
+    get:
+      operationId: listInvoices
+      tags: [Kinh doanh]
+      summary: Danh sách hoá đơn
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - { name: customer_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: status, in: query, schema: { type: string, enum: [draft, issued, paid, overdue, void] } }
+      responses:
+        "200": { description: Danh sách hoá đơn., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Invoice" } } } } }
+    post:
+      operationId: createInvoice
+      tags: [Kinh doanh]
+      summary: Tạo hoá đơn nháp
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceCreate" } } }
+      responses:
+        "201": { description: Đã tạo., content: { application/json: { schema: { $ref: "#/components/schemas/Invoice" } } } }
+  /invoices/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      operationId: getInvoice
+      tags: [Kinh doanh]
+      summary: Chi tiết hoá đơn (kèm dòng hoá đơn và thanh toán)
+      responses:
+        "200": { description: Hoá đơn., content: { application/json: { schema: { $ref: "#/components/schemas/Invoice" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /invoices/{id}/payments:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    post:
+      operationId: recordPayment
+      tags: [Kinh doanh]
+      summary: Ghi nhận thanh toán cho hoá đơn
+      description: Công cụ GHI. Tổng thanh toán không được vượt tổng hoá đơn.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PaymentCreate" } } }
+      responses:
+        "201": { description: Đã ghi nhận., content: { application/json: { schema: { $ref: "#/components/schemas/Payment" } } } }
+        "409": { description: Hoá đơn đã thanh toán đủ., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /tickets:
+    get:
+      operationId: listTickets
+      tags: [Kinh doanh]
+      summary: Danh sách vé hỗ trợ
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, pending, resolved, closed] } }
+        - { name: priority, in: query, schema: { type: string, enum: [low, normal, high, urgent] } }
+      responses:
+        "200": { description: Danh sách vé., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Ticket" } } } } }
+    post:
+      operationId: createTicket
+      tags: [Kinh doanh]
+      summary: Tạo vé hỗ trợ
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TicketCreate" } } }
+      responses:
+        "201": { description: Đã tạo., content: { application/json: { schema: { $ref: "#/components/schemas/Ticket" } } } }
+  /tickets/{id}/replies:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    post:
+      operationId: replyTicket
+      tags: [Kinh doanh]
+      summary: Trả lời vé hỗ trợ
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string } } } } }
+      responses:
+        "201": { description: Đã gửi., content: { application/json: { schema: { $ref: "#/components/schemas/TicketReply" } } } }
+  /health:
+    get:
+      operationId: getHealth
+      tags: [Hệ thống]
+      summary: Kiểm tra sức khoẻ (công khai, không cần xác thực)
+      security: []
+      responses:
+        "200": { description: Còn sống., content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [ok, degraded] }, version: { type: string } } } } } }
+  /audit-log:
+    get:
+      operationId: listAuditLog
+      tags: [Hệ thống]
+      summary: Nhật ký kiểm toán
+      security:
+        - oauth2: [read:audit]
+      parameters:
+        - { name: entity_type, in: query, schema: { type: string } }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200": { description: Các dòng nhật ký., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } } } } }
+        "403": { description: Thiếu quyền read:audit., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /webhooks/test:
+    post:
+      operationId: testWebhook
+      tags: [Hệ thống]
+      summary: Gửi thử một webhook (xác thực bằng khoá API)
+      security:
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string, format: uri }, event: { type: string } } } } }
+      responses:
+        "202": { description: Đã xếp hàng gửi. }
+  /uploads:
+    post:
+      operationId: uploadFile
+      tags: [Hệ thống]
+      summary: Tải tệp đính kèm (multipart)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, issue_id: { type: integer, format: int64 } } }
+      responses:
+        "201": { description: Đã tải lên., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid }, size: { type: integer } } } } } }
+        "413": { description: Tệp quá lớn., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: Token JWT do dịch vụ đăng nhập cấp. }
+    apiKeyAuth: { type: apiKey, in: header, name: X-API-Key, description: Khoá API cho tích hợp máy-với-máy. }
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://auth.lam-mau.example.com/authorize
+          tokenUrl: https://auth.lam-mau.example.com/token
+          scopes: { "read:audit": Đọc nhật ký kiểm toán, "write:projects": Tạo và sửa dự án, "read:all": Đọc mọi dữ liệu }
+        clientCredentials:
+          tokenUrl: https://auth.lam-mau.example.com/token
+          scopes: { "read:all": Đọc mọi dữ liệu }
+  parameters:
+    Page: { name: page, in: query, description: Số trang, bắt đầu từ 1., schema: { type: integer, minimum: 1, default: 1 } }
+    Limit: { name: limit, in: query, description: Số dòng mỗi trang., schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    IdPath: { name: id, in: path, required: true, description: Mã số của đối tượng., schema: { type: integer, format: int64 } }
+  responses:
+    BadRequest: { description: Dữ liệu gửi lên không hợp lệ., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Unauthorized: { description: Thiếu hoặc sai token., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Không tìm thấy., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, examples: [not_found] }
+        message: { type: string }
+        details: { type: object, additionalProperties: true }
+    EmployeeStatus: { type: string, enum: [probation, active, on_leave, terminated] }
+    IssueStatus: { type: string, enum: [backlog, todo, in_progress, in_review, done, cancelled] }
+    Department:
+      type: object
+      description: Phòng ban; parent trỏ lại chính kiểu Department (cây phòng ban).
+      required: [id, code, name]
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        name: { type: string }
+        parent: { $ref: "#/components/schemas/Department" }
+        head: { $ref: "#/components/schemas/Employee" }
+    DepartmentCreate:
+      type: object
+      required: [code, name]
+      properties: { code: { type: string }, name: { type: string }, parent_id: { type: integer, format: int64 } }
+    Employee:
+      type: object
+      description: Nhân viên; manager trỏ lại chính kiểu Employee, department trỏ tới Department (vòng tham chiếu).
+      required: [id, employee_code, full_name, email, status]
+      properties:
+        id: { type: integer, format: int64 }
+        employee_code: { type: string, examples: [NV0001] }
+        full_name: { type: string, examples: [Nhân viên Mẫu 0001] }
+        email: { type: string, format: email, examples: [nv0001@example.com] }
+        status: { $ref: "#/components/schemas/EmployeeStatus" }
+        hired_on: { type: string, format: date }
+        department: { $ref: "#/components/schemas/Department" }
+        manager: { $ref: "#/components/schemas/Employee" }
+        profile: { type: object, additionalProperties: true }
+    EmployeeCreate:
+      type: object
+      required: [full_name, email, department_id, title_id, hired_on]
+      properties:
+        full_name: { type: string }
+        email: { type: string, format: email }
+        department_id: { type: integer, format: int64 }
+        title_id: { type: integer, format: int64 }
+        manager_id: { type: [integer, "null"], format: int64 }
+        hired_on: { type: string, format: date }
+    EmployeeUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        full_name: { type: string }
+        department_id: { type: integer, format: int64 }
+        manager_id: { type: [integer, "null"], format: int64 }
+        status: { $ref: "#/components/schemas/EmployeeStatus" }
+        terminated_on: { type: [string, "null"], format: date }
+    LeaveRequest:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        employee_id: { type: integer, format: int64 }
+        kind: { type: string, enum: [annual, sick, unpaid, parental] }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        days: { type: number, multipleOf: 0.5 }
+        status: { type: string, enum: [pending, approved, rejected, cancelled] }
+    LeaveRequestCreate:
+      type: object
+      required: [employee_id, kind, start_date, end_date]
+      properties:
+        employee_id: { type: integer, format: int64 }
+        kind: { type: string, enum: [annual, sick, unpaid, parental] }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+    Project:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string, examples: [PRJ-001] }
+        name: { type: string }
+        status: { type: string, enum: [planned, active, on_hold, completed, cancelled] }
+        lead: { $ref: "#/components/schemas/Employee" }
+        start_date: { type: string, format: date }
+        end_date: { type: [string, "null"], format: date }
+        budget: { type: [number, "null"] }
+    ProjectCreate:
+      type: object
+      required: [code, name, lead_id, start_date]
+      properties: { code: { type: string }, name: { type: string }, lead_id: { type: integer, format: int64 }, start_date: { type: string, format: date }, budget: { type: number } }
+    Sprint:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        project_id: { type: integer, format: int64 }
+        number: { type: integer, minimum: 1 }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        goal: { type: [string, "null"] }
+    Issue:
+      type: object
+      required: [id, project_id, title, status]
+      properties:
+        id: { type: integer, format: int64 }
+        project_id: { type: integer, format: int64 }
+        sprint_id: { type: [integer, "null"], format: int64 }
+        kind: { type: string, enum: [bug, feature, task, chore] }
+        priority: { type: string, enum: [low, medium, high, critical] }
+        status: { $ref: "#/components/schemas/IssueStatus" }
+        title: { type: string }
+        story_points: { type: [integer, "null"], enum: [1, 2, 3, 5, 8, 13, null] }
+        reporter: { $ref: "#/components/schemas/Employee" }
+        assignee: { $ref: "#/components/schemas/Employee" }
+        comments: { type: array, items: { $ref: "#/components/schemas/Comment" } }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+    IssueCreate:
+      type: object
+      required: [project_id, title]
+      properties:
+        project_id: { type: integer, format: int64 }
+        title: { type: string, maxLength: 300 }
+        kind: { type: string, enum: [bug, feature, task, chore], default: task }
+        priority: { type: string, enum: [low, medium, high, critical], default: medium }
+        assignee_id: { type: integer, format: int64 }
+        sprint_id: { type: integer, format: int64 }
+    IssueUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        status: { $ref: "#/components/schemas/IssueStatus" }
+        assignee_id: { type: [integer, "null"], format: int64 }
+        sprint_id: { type: [integer, "null"], format: int64 }
+        story_points: { type: [integer, "null"] }
+    Comment:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        issue_id: { type: integer, format: int64 }
+        author: { $ref: "#/components/schemas/Employee" }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    Customer:
+      type: object
+      description: Khách hàng; parent trỏ lại chính kiểu Customer (tập đoàn mẹ).
+      required: [id, name, tier]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string, examples: [Công ty Mẫu 001 TNHH] }
+        industry: { type: string }
+        tier: { type: string, enum: [free, standard, premium, enterprise] }
+        country_code: { type: string, minLength: 2, maxLength: 2 }
+        parent: { $ref: "#/components/schemas/Customer" }
+        contacts: { type: array, items: { $ref: "#/components/schemas/Contact" } }
+    CustomerCreate:
+      type: object
+      required: [name, industry]
+      properties: { name: { type: string }, industry: { type: string }, tier: { type: string, enum: [free, standard, premium, enterprise] }, parent_id: { type: integer, format: int64 } }
+    Contact:
+      type: object
+      properties: { id: { type: integer, format: int64 }, full_name: { type: string }, email: { type: string, format: email }, is_primary: { type: boolean } }
+    Invoice:
+      type: object
+      required: [id, number, customer_id, status, total]
+      properties:
+        id: { type: integer, format: int64 }
+        number: { type: string, pattern: "^HD-\\d{4}-\\d{6}$", examples: [HD-2026-000123] }
+        customer_id: { type: integer, format: int64 }
+        status: { type: string, enum: [draft, issued, paid, overdue, void] }
+        issued_on: { type: string, format: date }
+        due_on: { type: string, format: date }
+        total: { type: number }
+        currency: { type: string, minLength: 3, maxLength: 3, default: VND }
+        lines: { type: array, items: { $ref: "#/components/schemas/InvoiceLine" } }
+        payments: { type: array, items: { $ref: "#/components/schemas/Payment" } }
+    InvoiceLine:
+      type: object
+      properties: { description: { type: string }, quantity: { type: number }, unit_price: { type: number }, amount: { type: number, readOnly: true } }
+    InvoiceCreate:
+      type: object
+      required: [customer_id, lines]
+      properties:
+        customer_id: { type: integer, format: int64 }
+        subscription_id: { type: integer, format: int64 }
+        lines: { type: array, minItems: 1, maxItems: 50, items: { type: object, required: [description, quantity, unit_price], properties: { description: { type: string }, quantity: { type: number, exclusiveMinimum: 0 }, unit_price: { type: number } } } }
+    Payment:
+      type: object
+      properties: { id: { type: integer, format: int64 }, invoice_id: { type: integer, format: int64 }, paid_on: { type: string, format: date }, amount: { type: number }, method: { type: string, enum: [bank_transfer, credit_card, e_wallet] } }
+    PaymentCreate:
+      type: object
+      required: [amount, method]
+      properties: { amount: { type: number, exclusiveMinimum: 0 }, method: { type: string, enum: [bank_transfer, credit_card, e_wallet] }, reference: { type: string } }
+    Ticket:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        customer_id: { type: integer, format: int64 }
+        subject: { type: string }
+        priority: { type: string, enum: [low, normal, high, urgent] }
+        status: { type: string, enum: [open, pending, resolved, closed] }
+        replies: { type: array, items: { $ref: "#/components/schemas/TicketReply" } }
+    TicketCreate:
+      type: object
+      required: [customer_id, subject]
+      properties: { customer_id: { type: integer, format: int64 }, subject: { type: string }, priority: { type: string, enum: [low, normal, high, urgent], default: normal } }
+    TicketReply:
+      type: object
+      properties: { id: { type: integer, format: int64 }, author_kind: { type: string, enum: [customer, agent] }, body: { type: string }, created_at: { type: string, format: date-time } }
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        occurred_at: { type: string, format: date-time }
+        actor_id: { type: [integer, "null"], format: int64 }
+        action: { type: string, enum: [create, update, delete, export, login] }
+        entity_type: { type: string }
+        entity_id: { type: [integer, "null"], format: int64 }
+        details:
+          oneOf:
+            - { type: object, properties: { field: { type: string }, source: { type: string } } }
+            - { type: object, properties: { format: { type: string }, rows: { type: integer } } }
